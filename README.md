@@ -2,70 +2,88 @@
 <img src="logo.png" alt="DeepSeek-Chat Archive Migrator Logo" width="260">
 <h1>
     DeepSeek Chat Archive Migrator<br>
-    <sub>(with Image Hosting & Persona Continuity)</sub>
+    <sub>(Offline & Web Attachment Support + Persona Continuity)</sub>
   </h1>
+  <p>
+    <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="Version 2.0.0">
+    <img src="https://img.shields.io/badge/python-3.9%2B-green" alt="Python 3.9+">
+    <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="Zero Dependencies">
+  </p>
 </div>
 
 A lightweight, zero-dependency Python toolkit to migrate exported **DeepSeek** chat histories (`chat_sessions/*.json`) into **Google Gemini** (via the ChatGPT-compatible `conversations.json` import format) or organize them as clean, human-readable individual JSON files.
 
->[!IMPORTANT]
->**New to Python or GitHub?** Follow the visual **[Step-by-Step Guide](STEP-BY-STEP-GUIDE.md)** with screenshots.
+> [!IMPORTANT]
+> **New to Python or GitHub?** Follow the visual **[Step-by-Step Guide](STEP-BY-STEP-GUIDE.md)** with screenshots, or jump straight to the **[Quick Start Guide](Quickstart.md)**.
 
-## Why this exists
-When exporting data from DeepSeek, chats are stored as cryptic UUID-named JSON files with local relative paths to uploaded images/attachments. Since Gemini's native importer only accepts ChatGPT-formatted `conversations.json` files—and simple text converters drop local attachments, conversation branching, and the conversational tone/persona—this toolkit bridges the gap in one go:
+---
+
+## Why This Exists
+
+When exporting data from DeepSeek, chats are stored as cryptic UUID-named JSON files with local relative paths to uploaded images and attachments. Gemini's native importer accepts ChatGPT-formatted `conversations.json` archives—and naive converters drop local attachments, conversation branching, reasoning blocks, and the conversational tone.
 
 This toolkit solves five problems in one go:
-1. **Tree-accurate message reconstruction:** Traverses DeepSeek's `parent_id` message graph in exact chronological order.
+
+1. **Iterative, tree-accurate message reconstruction:** Traverses DeepSeek's `parent_id` message graph iteratively in exact chronological order (supporting conversations well beyond 1,000 turns without recursion errors) and preserves `<thought>` reasoning blocks.
 2. **Clear title prefixing:** Automatically prefixes every imported conversation title with `DeepSeek - <Chat Title>` (configurable via `CHAT_PREFIX`) so imported archives stay visually distinct from native Gemini chats.
-3. **Self-hosted attachment mapping:** Renames and organizes all exported images/files into clean folders, rewrites links inside the chat messages to point to your own web host (e.g., InfinityFree, GitHub Pages, S3, or any static host), and generates randomized `403 Forbidden` `index.html` files to prevent directory indexing.
-4. **Persona & style continuity anchor:** Optionally appends a customizable User/Assistant handover pair at the end of each imported chat so the target LLM immediately picks up the established tone, form of address, and style without manual re-prompting.
-5. **Individual readable exports:** Includes a second script to split/rename the raw UUID files into clean titles (`DeepSeek_<Chat_Title>.json`) with updated URLs for local archiving or RAG/knowledge-base workflows.
+3. **Flexible attachment mapping (Offline or Self-Hosted):**
+   - **`LOCAL` (100% Offline):** Copies and renames attachments into `htdocs_upload/` next to your export and inserts standalone, easy-to-copy local file paths.
+   - **Custom Local Folder (100% Offline):** Copies renamed attachments into `<YourFolder>/DeepSeek_Archive` (ideal for external drives) with copyable local paths.
+   - **Web Hosting URL (`https://...`):** Rewrites links to point to your own static host (e.g., InfinityFree, GitHub Pages, S3, or any FTP webspace) and generates randomized `403 Forbidden` `index.html` files in every folder to block directory indexing.
+4. **Persona & style continuity anchor:** Optionally appends a customizable User/Assistant handover pair at the end of each imported chat so Gemini immediately picks up the established tone, depth, and style without manual re-prompting.
+5. **Individual readable exports (Bonus Script):** Includes `export_individual_chats.py` to split/rename the raw UUID files into clean titles (`DeepSeek_<Chat_Title>.json`) with updated URLs for local archiving or RAG/knowledge-base workflows.
 
 ---
 
 ## Folder Structure
 
-Place both scripts in the root directory of your unzipped DeepSeek export:
+Place the scripts in the root directory of your unzipped DeepSeek export:
 
 ```text
 deepseek-export/
 ├── chat_sessions/               # Original exported UUID .json files from DeepSeek
 ├── <exported_asset_folders>/    # Original image/file folders referenced by export_path
-├── build_gemini_import.py       # Script 1: Builds Gemini import ZIP + upload folder
-└── export_individual_chats.py   # Script 2: Exports clean, individual named JSON files
+├── build_gemini_import.py       # Script 1: Builds Gemini import ZIP + attachment folder (v2.0.0)
+├── export_individual_chats.py   # Script 2 (Bonus): Exports clean, individual named JSON files
+├── run_windows.bat              # Optional 1-click launcher for Windows
+└── run_mac.command              # Optional 1-click launcher for macOS
 ```
 
 ---
 
 ## Quick Start
 
-### 1. Configure your hosting URL
-Open `build_gemini_import.py` (and `export_individual_chats.py` if needed) and set your target base URL where you will upload the assets:
+### 1. Run the Migration Builder
+Double-click `build_gemini_import.py` (or `run_windows.bat` / `run_mac.command`, or run `python build_gemini_import.py` in your terminal). No code editing is required—the script guides you through two quick choices:
 
-```python
-BASE_URL = "[https://example.com/ds_archive](https://example.com/ds_archive)"
-```
+1. **Attachment Storage & Links:**
+   - Type **`LOCAL`** for 100% offline storage in `htdocs_upload/` with copyable local file paths.
+   - Enter a **local folder path** (e.g., `D:\DS_Backup`) for offline storage in `<YourFolder>\DeepSeek_Archive`.
+   - Enter a **web hosting URL** (e.g., `https://yourdomain.com/ds_archive`) to embed public web URLs.
+2. **Persona & Style Continuity:**
+   - Type **`Y`** to append the handover prompt at the end of each chat, or **`N`** to keep conversations unchanged.
 
-*(Optional)* Customize `CHAT_PREFIX` (default: `"DeepSeek - "`) or uncomment `ANCHOR_USER_PROMPT` and `ANCHOR_ASSISTANT_REPLY` in `build_gemini_import.py` to match the persona or instructions you want carried over into Gemini.
+Review the pre-flight summary and type **`START`** (or **`YES`** when updating an existing migration).
 
-### 2. Run the Migration Builder
-Run `build_gemini_import.py` (double-click on Windows or `python build_gemini_import.py`). It generates:
-* `htdocs_upload/` – Ready to upload via FTP (e.g., FileZilla) to your web server. Contains cleanly renamed images (`DeepSeek_<Chat_Title>_001.png`) and randomized `403 Forbidden` `index.html` files in every subfolder.
-* `import_all_chats.zip` – Contains `conversations.json` with all chats prefixed as `DeepSeek - <Chat Title>`, ready for import into Gemini.
-* `test_web_chat.zip` – A single-chat ZIP containing at least one image link so you can verify your setup before importing the full archive.
+*(Optional)* You can also pre-fill `BASE_URL`, `CHAT_PREFIX`, `ENABLE_STYLE_ANCHOR`, `ANCHOR_USER_PROMPT`, and `ANCHOR_ASSISTANT_REPLY` directly at the top of `build_gemini_import.py` to skip the interactive prompts.
 
-### 3. Upload Assets & Import
-1. Upload the contents of `htdocs_upload/` to your web server using an FTP client (recommended over browser-based file managers to avoid timeouts on large asset folders).
-2. Test `test_web_chat.zip` first to verify image links resolve properly (note: Gemini enforces a daily import count limit, so batching everything into `import_all_chats.zip` counts as a single import).
-3. Import `import_all_chats.zip`.
+### 2. Generated Outputs
+- `htdocs_upload/` *(or `<YourFolder>/DeepSeek_Archive/`)* – Cleanly renamed attachments (`DeepSeek_<Chat_Title>_001.png`) plus randomized `403 Forbidden` `index.html` pages in every folder.
+- `import_all_chats.zip` – Contains `conversations.json` with all chats prefixed as `DeepSeek - <Chat Title>`, ready for import into Gemini.
+- `test_attachment_chat.zip` – A single-chat sample containing at least one attachment reference so you can verify your setup before importing the full archive.
+
+### 3. Import into Google Gemini
+1. *(Web hosting mode only)* Upload the contents of `htdocs_upload/` to your web server using an FTP client (such as FileZilla).
+2. Open [gemini.google.com](https://gemini.google.com) → **Settings & help** → **Data & privacy** → **Import memory to Gemini** and upload `test_attachment_chat.zip` first to verify formatting and attachment paths/links.
+3. Import `import_all_chats.zip` *(batching all chats into one archive counts as a single import against Gemini's daily import limit)*.
 
 ---
 
 ## Bonus: Individual Named JSON Files
-If you prefer individual files rather than a single merged archive (for local backups or custom knowledge bases), run `export_individual_chats.py`. It outputs human-readable files into `single_chats_named/` (`DeepSeek_<Chat_Title>.json`) with all attachment URLs updated to match your hosted structure.
+If you prefer individual files rather than a single merged archive (for local backups or custom knowledge bases), configure `BASE_URL` in `export_individual_chats.py` and run it. It outputs human-readable files into `single_chats_named/` (`DeepSeek_<Chat_Title>.json`) with all attachment URLs updated to match your hosted structure.
 
 ## Requirements
-* Python 3.9+ (uses standard library modules only: `json`, `pathlib`, `re`, `shutil`, `zipfile`, `urllib.parse`, `datetime`, `random`).
+- **Python 3.9+** (uses standard library modules only—zero `pip install` required).
 
 ## Note
-* The scripts and README were co-authored with Gemini and inspired by the feeling of loss caused by the recent restrictions on DeepSeek.
+- The scripts and README were co-authored with Gemini and inspired by the feeling of loss caused by the recent restrictions on DeepSeek.
